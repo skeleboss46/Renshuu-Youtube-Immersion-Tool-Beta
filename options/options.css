@@ -1,0 +1,32 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+body { margin: 0; color: #eee; background: #111; }
+main { width: min(760px, calc(100% - 32px)); margin: 36px auto; }
+h1 { margin-bottom: 2px; }
+.build { margin-top: 0; color: #f16d6d; }
+.lead { max-width: 620px; color: #cfcfcf; font-size: 16px; line-height: 1.5; }
+section { margin-top: 20px; padding: 20px; background: #1d1d1d; border: 1px solid #383838; border-radius: 10px; }
+h2 { margin-top: 0; }
+label:not(.check) { display: block; margin: 14px 0 6px; font-weight: 650; }
+input[type="password"], input[type="search"], select, textarea { width: 100%; box-sizing: border-box; padding: 10px; color: #fff; background: #292929; border: 1px solid #555; border-radius: 6px; }
+.check { display: block; margin: 12px 0; }
+.hint { margin: 6px 0; color: #aaa; font-size: 13px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+button { padding: 9px 13px; color: #fff; background: #a52b2b; border: 0; border-radius: 6px; cursor: pointer; }
+button.secondary { background: #444; }
+button:disabled { opacity: .55; cursor: wait; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; }
+dt { color: #aaa; }
+dd { margin: 0; }
+#status { min-height: 1.4em; color: #9bd3a5; }
+#status.error { color: #ff8e8e; }
+.api-meter-row { display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; align-items: center; gap: 12px; }
+.api-meter-row progress { width: 100%; height: 18px; accent-color: #d64a4a; }
+.api-meter-row .pro-check { margin: 0; white-space: nowrap; }
+@media (max-width: 650px) { .api-meter-row { grid-template-columns: 1fr auto; } .api-meter-row .pro-check { grid-column: 1 / -1; } }
+.known-words { margin-top: 10px; border-top: 1px solid #3b3b3b; }
+.known-word { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(100px, .7fr) minmax(180px, 2fr); gap: 12px; padding: 9px 4px; border-bottom: 1px solid #333; }
+.known-written { color: #fff; font-size: 16px; font-weight: 650; }
+.known-reading { color: #bbb; }
+.known-meaning { color: #ddd; }
+@media (max-width: 600px) { .known-word { grid-template-columns: 1fr; gap: 2px; } }
+footer { margin: 28px 4px 40px; color: #888; font-size: 12px; line-height: 1.5; }

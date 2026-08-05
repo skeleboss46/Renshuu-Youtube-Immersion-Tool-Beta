@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Renshuu Companion (Beta)",
+  "short_name": "Renshuu Captions",
+  "version": "0.5.2",
+  "description": "Japanese YouTube captions with local parsing, known-word highlighting, Jisho definitions, and optional Renshuu sync.",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://*.googlevideo.com/*",
+    "https://jisho.org/*",
+    "https://api.renshuu.org/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "options_page": "options/options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["src/page-bridge.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": [
+        "vendor/kuromoji/kuromoji.js",
+        "src/caption-parser.js",
+        "src/tokenizer.js",
+        "src/vocabulary-matcher.js",
+        "src/caption-overlay.js",
+        "src/content.js"
+      ],
+      "css": ["styles/caption-overlay.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["vendor/kuromoji/dict/*"],
+      "matches": ["https://www.youtube.com/*"]
+    }
+  ],
+  "action": {
+    "default_title": "YouTube Renshuu Companion settings"
+  }
+}

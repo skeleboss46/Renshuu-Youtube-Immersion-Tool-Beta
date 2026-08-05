@@ -1,0 +1,94 @@
+# YouTube Renshuu Companion
+
+An independent Chrome extension for learning Japanese from YouTube captions. It captures the caption track already loaded by YouTube, parses Japanese locally, compares dictionary forms with a cached Renshuu vocabulary source, and underlines unknown words in red.
+
+This is a public beta. It is not affiliated with or endorsed by YouTube, Renshuu, or Jisho.
+
+## What it does
+
+- Keeps a custom Japanese caption overlay synchronized during playback, seeking, and speed changes.
+- Uses bundled Kuromoji/IPADIC data to tokenize and reduce conjugated verbs and adjectives locally.
+- Treats only entries from the configured Renshuu source plus explicit local-known overrides as known.
+- Uses cached Jisho results for clicked-word definitions; ordinary clicks make no Renshuu calls.
+- Offers deliberate Renshuu actions for **To study** and **Known word**, each with its own destination.
+- Paginates and caches Renshuu vocabulary instead of making one request per caption word.
+- Tracks locally observed Renshuu calls against a 500-call standard or 2,000-call Pro limit per fixed GMT−8 day.
+
+## Install the beta
+
+1. Download and extract `youtube-renshuu-companion-0.5.2.zip`.
+2. Open `chrome://extensions` in Chrome.
+3. Enable **Developer mode**.
+4. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
+5. Pin **YouTube Renshuu Companion (Beta)** from Chrome's Extensions menu if desired.
+
+Chrome 111 or newer is required. Because this is an unpacked extension, testers must repeat **Load unpacked** after moving or deleting the extracted folder.
+
+## Configure it
+
+1. Click the extension toolbar button to open settings.
+2. Paste a personal Renshuu API key and click **Save settings**. The key is stored only in Chrome's local extension storage.
+3. Click **Load my schedules and lists**. This makes two documented Renshuu calls: `/schedule` and `/lists`.
+4. Choose the source used for **Words treated as known**:
+   - **My Words** reads all vocabulary Renshuu considers studied via `/list/all/vocab`.
+   - A schedule reads only its `studied` group.
+   - A personal vocabulary list reads all entries in that list.
+5. Choose separate **To study** and **Known word** destinations. These must be real writable schedules or personal lists; automatic My Words is read-only through the documented API.
+6. Click **Sync known words now**, then reload the YouTube tab.
+
+## Known-word workflow
+
+The Renshuu API can add a word to a schedule or personal list, but it cannot set mastery or write directly to automatic My Words.
+
+You can use either a dedicated personal vocabulary **list** or a dedicated **schedule**, for example `YouTube Known Words`:
+
+1. Select the list or schedule as the extension's **Known word destination**.
+2. Click any caption vocabulary word—known or unknown—to review its dictionary form, detected conjugation, and Jisho definition. Click **Renshuu**, choose the correct Renshuu entry, then click **Known word**.
+3. The extension immediately stores a persistent local-known override and removes that word's underline.
+4. Open the dedicated list or schedule in Renshuu, click **Study**, and mark the terms as **known very well** / assign mastery.
+5. Sync My Words again. Once Renshuu considers the terms studied, they appear in its automatic My Words aggregate.
+
+The settings page lists the exact cached and locally marked-known entries. Clearing local extension data removes cached definitions and local-known overrides but keeps the API key and destination settings.
+
+## API-efficiency model
+
+- Loading schedules and lists: 2 calls.
+- Full vocabulary sync: 1 call per returned page.
+- Caption loading, parsing, matching, seeking, repeated words, and cached Jisho definitions: 0 Renshuu calls.
+- Clicking **Renshuu** for an uncached word: normally 1 search call.
+- Clicking **To study** or **Known word**: 1 PUT call.
+- Successful searches are cached and simultaneous identical requests are deduplicated.
+- Automatic vocabulary sync runs no more than once every 24 hours.
+
+The meter counts only calls made by this extension; it cannot see calls made by other clients. Its daily window resets at fixed GMT−8 midnight.
+
+## Development
+
+Requirements: Node.js and pnpm/npm.
+
+```powershell
+pnpm install
+pnpm test
+pnpm build
+```
+
+`pnpm build` creates an allowlist-based release folder and ZIP under `dist/`. It excludes `node_modules`, tests, scripts, lockfiles, and other development-only content.
+
+## Tested behavior
+
+The automated suite covers caption parsing/timing, conjugation reduction, token filtering, surface preservation, normalization, selected-membership matching, Renshuu pagination, request deduplication, cached Jisho/Renshuu searches, Add routing, local-known persistence, quota accounting, and fixed GMT−8 rollover.
+
+YouTube player interception and end-to-end Chrome UI behavior still require the manual checks in [docs/TESTING.md](docs/TESTING.md).
+
+## Privacy and limitations
+
+See [PRIVACY.md](PRIVACY.md) for data handling and [SECURITY.md](SECURITY.md) for reporting guidance.
+
+- YouTube's player internals and Jisho's JSON endpoint are not guaranteed stable public integration contracts.
+- Videos without an available Japanese caption track cannot be processed.
+- Kuromoji/IPADIC tokenization is contextual but not infallible, especially for names, slang, and newly coined words.
+- The documented Renshuu API does not expose a write operation for mastery or automatic My Words.
+
+## License
+
+Extension code is MIT licensed. Bundled Kuromoji/IPADIC artifacts retain their included Apache-2.0 license and notices under `vendor/kuromoji/`.

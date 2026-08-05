@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube Renshuu Companion settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <h1>YouTube Renshuu Companion</h1>
+    <p class="build">Public beta · version 0.5.2</p>
+    <p class="lead">Learn from Japanese YouTube captions using local word parsing, Jisho definitions, and your Renshuu vocabulary.</p>
+
+    <section>
+      <h2>Renshuu connection</h2>
+      <label for="apiKey">Personal API key</label>
+      <input id="apiKey" type="password" autocomplete="off" placeholder="Paste your Renshuu API key">
+      <p class="hint">Stored only in Chrome extension local storage. Leave blank when saving to keep the configured key.</p>
+      <div class="actions">
+        <button id="saveKey" type="button">Save settings</button>
+        <button id="discover" type="button">Load my schedules and lists</button>
+      </div>
+
+      <label for="knownSource">Words treated as known</label>
+      <select id="knownSource">
+        <option value="">Load your schedules and lists first</option>
+      </select>
+      <p class="hint"><strong>Renshuu My Words</strong> includes vocabulary studied anywhere in Renshuu. Schedules include only their studied terms; personal lists include all their terms.</p>
+
+      <label for="addDestination">“To study” destination</label>
+      <select id="addDestination">
+        <option value="">Load your schedules and lists first</option>
+      </select>
+      <p class="hint">The <strong>To study</strong> button will add the selected Renshuu entry here.</p>
+
+      <label for="knownDestination">“Known word” destination</label>
+      <select id="knownDestination">
+        <option value="">Load your schedules and lists first</option>
+      </select>
+      <p class="hint">The <strong>Known word</strong> button will add the entry here and mark it known in the extension immediately.</p>
+      <div class="actions">
+        <button id="sync" type="button">Sync known words now</button>
+        <button id="clear" type="button" class="secondary">Clear local extension data</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>How “Known word” works with Renshuu</h2>
+      <p>Renshuu's API can add a word to a real schedule or personal list, but it cannot set mastery or write directly to the automatic <strong>My Words</strong> aggregate.</p>
+      <p>You can use either a dedicated personal vocabulary <strong>list</strong> or a dedicated <strong>schedule</strong> for known words:</p>
+      <ol>
+        <li>Create a dedicated list or schedule in Renshuu, such as <strong>YouTube Known Words</strong>.</li>
+        <li>Select it above as the <strong>Known word destination</strong>.</li>
+        <li>Use the extension's <strong>Known word</strong> button. The underline disappears immediately because the extension stores a persistent local-known override.</li>
+        <li>Open the dedicated list or schedule in Renshuu, click <strong>Study</strong>, and mark the terms as <strong>known very well</strong> / assign mastery.</li>
+        <li>Sync My Words again. Once Renshuu considers the terms studied, they are included in its automatic My Words list too.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Caption behavior</h2>
+      <label class="check"><input id="pauseOnClick" type="checkbox"> Pause the video when clicking a word</label>
+      <label class="check"><input id="hideOriginal" type="checkbox"> Hide YouTube's original captions while the custom captions are active</label>
+      <label for="ignoreList">Always-known ignore list</label>
+      <textarea id="ignoreList" rows="5" placeholder="One word per line"></textarea>
+    </section>
+
+    <section>
+      <h2>Status</h2>
+      <dl>
+        <dt>Last successful sync</dt><dd id="lastSync">Never</dd>
+        <dt>Cached vocabulary entries</dt><dd id="cachedCount">0</dd>
+        <dt>Renshuu API calls today</dt><dd id="apiCalls">0 / 500</dd>
+      </dl>
+      <div class="api-meter-row">
+        <progress id="apiProgress" value="0" max="500"></progress>
+        <span id="apiPercent">0%</span>
+        <label class="check pro-check"><input id="proMode" type="checkbox"> I have Renshuu Pro (2,000/day)</label>
+      </div>
+      <p id="resetTimer" class="hint">Counter resets in …</p>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section>
+      <h2>Known words in the local cache</h2>
+      <p class="hint">These are the exact Renshuu entries currently treated as known. Browsing and searching this list makes no API calls.</p>
+      <label for="knownSearch">Search cached words</label>
+      <input id="knownSearch" type="search" placeholder="Japanese, reading, or English meaning">
+      <p id="knownSummary" class="hint"></p>
+      <div id="knownWords" class="known-words"></div>
+    </section>
+    <footer>
+      <p>Independent public beta. Not affiliated with or endorsed by YouTube, Renshuu, or Jisho.</p>
+      <p>Your Renshuu key and vocabulary cache stay in Chrome's local extension storage. See the included privacy notice for details.</p>
+    </footer>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

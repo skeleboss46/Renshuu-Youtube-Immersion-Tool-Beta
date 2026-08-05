@@ -1,0 +1,118 @@
+#yr-caption-host {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  z-index: 2147483646;
+  width: min(760px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  color: #fff;
+  font-family: "Noto Sans JP", "Yu Gothic", sans-serif;
+  pointer-events: none;
+  text-align: center;
+}
+
+#yr-caption-host .yr-toolbar,
+#yr-caption-host .yr-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  background: rgba(17, 17, 17, 0.88);
+  border-radius: 7px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+#yr-caption-host .yr-toolbar { margin-bottom: 7px; }
+#yr-caption-host .yr-title { font-weight: 700; }
+#yr-caption-host select,
+#yr-caption-host button {
+  color: #fff;
+  background: #292929;
+  border: 1px solid #666;
+  border-radius: 4px;
+  font: inherit;
+}
+#yr-caption-host button { cursor: pointer; }
+
+#yr-caption-host .yr-caption {
+  padding: 7px 12px;
+  background: rgba(8, 8, 8, 0.82);
+  border-radius: 7px;
+  font-size: clamp(22px, 3vw, 38px);
+  line-height: 1.35;
+  white-space: pre-line;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: auto;
+}
+
+#yr-caption-host .yr-word {
+  appearance: none;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  line-height: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#yr-caption-host .yr-word.yr-unknown {
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: #ff3b3b;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 5px;
+}
+
+#yr-caption-host .yr-word:hover,
+#yr-caption-host .yr-word:focus-visible {
+  background: rgba(255, 255, 255, .14);
+  outline: 2px solid rgba(255, 255, 255, .75);
+  outline-offset: 2px;
+}
+
+#yr-caption-host .yr-word-card {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 12px);
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(470px, 65vh);
+  overflow: auto;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  padding: 16px;
+  color: #eee;
+  background: #181818;
+  border: 1px solid #555;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .55);
+  pointer-events: auto;
+  text-align: left;
+  font-size: 14px;
+}
+
+#yr-caption-host .yr-word-card[hidden] { display: none; }
+#yr-caption-host .yr-word-close { position: absolute; top: 8px; right: 8px; font-size: 20px; }
+#yr-caption-host .yr-word-heading { padding-right: 24px; color: #fff; font-size: 22px; font-weight: 700; }
+#yr-caption-host .yr-word-meta { margin-top: 4px; color: #bbb; }
+#yr-caption-host .yr-word-conjugation { margin-top: 10px; color: #ffd38a; }
+#yr-caption-host .yr-word-sentence { margin: 12px 0; padding: 8px; background: #292929; border-radius: 6px; }
+#yr-caption-host .yr-jisho-link { display: inline-block; margin: 2px 0 8px; color: #79b8ff; text-decoration: underline; }
+#yr-caption-host .yr-dictionary-result { margin-top: 10px; padding-top: 10px; border-top: 1px solid #444; }
+#yr-caption-host .yr-result-title { color: #fff; font-size: 17px; font-weight: 700; }
+#yr-caption-host .yr-add-word { margin: 8px 8px 0 0; padding: 6px 9px; background: #286b35; }
+
+html.yr-hide-youtube-captions .ytp-caption-window-container { display: none !important; }
+
+#yr-caption-host .yr-caption:empty { display: none; }
+#yr-caption-host .yr-status { margin-top: 7px; color: #bbb; }
+#yr-caption-host .yr-status.yr-error { color: #ff9e9e; }
+#yr-caption-host.yr-collapsed .yr-caption,
+#yr-caption-host.yr-collapsed .yr-status,
+#yr-caption-host.yr-collapsed .yr-track { display: none; }
+
+body.ytp-fullscreen #yr-caption-host { bottom: 92px; }
