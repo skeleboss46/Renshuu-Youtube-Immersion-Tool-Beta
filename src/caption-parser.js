@@ -3,6 +3,20 @@
   if (typeof module === "object" && module.exports) module.exports = api;
   root.YRCaptions = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  function cleanCaptionText(value) {
+    return String(value || "")
+      .replace(/\r/g, "")
+      .replace(/\[[^\]\n]*\]/g, "")
+      .replace(/［[^］\n]*］/g, "")
+      .replace(/【[^】\n]*】/g, "")
+      .replace(/[♪♫♬♩]+/g, "")
+      .split("\n")
+      .map((line) => line.replace(/[ \t]{2,}/g, " ").trim())
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+  }
+
   function parseJson3(text) {
     if (typeof text === "string" && !text.trim()) {
       throw new Error("Caption response was empty.");
@@ -16,7 +30,7 @@
       .map((event) => ({
         startMs: event.tStartMs,
         endMs: event.tStartMs + (event.dDurationMs || 0),
-        text: event.segs.map((segment) => segment.utf8 || "").join("").replace(/\n/g, "\n").trim()
+        text: cleanCaptionText(event.segs.map((segment) => segment.utf8 || "").join(""))
       }))
       .filter((cue) => cue.text.length > 0)
       .sort((a, b) => a.startMs - b.startMs);
@@ -32,7 +46,7 @@
       return {
         startMs,
         endMs: startMs + Number(node.getAttribute("dur") || 0) * 1000,
-        text: (node.textContent || "").trim()
+        text: cleanCaptionText(node.textContent)
       };
     });
     if (transcriptCues.length) return transcriptCues.filter((cue) => cue.text);
@@ -43,7 +57,7 @@
         return {
           startMs,
           endMs: startMs + Number(node.getAttribute("d") || 0),
-          text: (node.textContent || "").trim()
+          text: cleanCaptionText(node.textContent)
         };
       })
       .filter((cue) => Number.isFinite(cue.startMs) && cue.text);
@@ -53,6 +67,30 @@
     const trimmed = typeof text === "string" ? text.trim() : "";
     if (!trimmed) throw new Error("Caption response was empty.");
     return trimmed.startsWith("<") ? parseXml(trimmed) : parseJson3(trimmed);
+  }
+
+  function withJoinedDisplay(cues, options = {}) {
+    const maxGapMs = Number(options.maxGapMs) || 1500;
+    const maxLength = Number(options.maxLength) || 90;
+    let carried = "";
+    let groupStartMs = null;
+    let previous = null;
+
+    return (cues || []).map((cue) => {
+      const gap = previous ? cue.startMs - previous.endMs : Infinity;
+      const previousComplete = /[。！？!?…」』”"）)]$/.test(carried);
+      const canJoin = previous && gap >= -1000 && gap <= maxGapMs && !previousComplete &&
+        (carried.length + cue.text.length) <= maxLength;
+      if (canJoin) {
+        const needsSpace = /[A-Za-z0-9]$/.test(carried) && /^[A-Za-z0-9]/.test(cue.text);
+        carried = `${carried}${needsSpace ? " " : ""}${cue.text}`;
+      } else {
+        carried = cue.text;
+        groupStartMs = cue.startMs;
+      }
+      previous = cue;
+      return { ...cue, displayText: carried, groupStartMs };
+    });
   }
 
   function activeCue(cues, timeMs) {
@@ -68,12 +106,23 @@
         high = middle - 1;
       }
     }
-    return candidate && timeMs < candidate.endMs ? candidate : null;
+    // Keep the most recently spoken caption visible through timing gaps. It is
+    // replaced only when the next cue begins (or the track/video is cleared).
+    return candidate;
+  }
+
+  function captionTimeline(cues) {
+    const grouped = new Map();
+    for (const cue of cues || []) {
+      const startMs = Number.isFinite(cue.groupStartMs) ? cue.groupStartMs : cue.startMs;
+      grouped.set(startMs, { startMs, text: cue.displayText || cue.text });
+    }
+    return [...grouped.values()].sort((a, b) => a.startMs - b.startMs);
   }
 
   function japaneseTracks(tracks) {
     return (tracks || []).filter((track) => /^ja(?:-|$)/i.test(track.languageCode || ""));
   }
 
-  return { parseJson3, parseCaptionData, activeCue, japaneseTracks };
+  return { cleanCaptionText, parseJson3, parseCaptionData, withJoinedDisplay, activeCue, captionTimeline, japaneseTracks };
 });

@@ -8,8 +8,8 @@ $manifestPath = Join-Path $projectRoot "manifest.json"
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
 $version = $manifest.version
 $distRoot = Join-Path $projectRoot "dist"
-$stageRoot = Join-Path $distRoot "youtube-renshuu-companion-$version"
-$zipPath = Join-Path $distRoot "youtube-renshuu-companion-$version.zip"
+$stageRoot = Join-Path $distRoot "youtube-immersion-local-$version"
+$zipPath = Join-Path $distRoot "youtube-immersion-local-$version.zip"
 
 $resolvedDistParent = [System.IO.Path]::GetFullPath($distRoot)
 $resolvedStage = [System.IO.Path]::GetFullPath($stageRoot)
@@ -36,6 +36,7 @@ $runtimeFiles = @(
   "docs/TESTING.md"
 )
 $runtimeDirectories = @(
+  "icons",
   "options",
   "src",
   "styles",

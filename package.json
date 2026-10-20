@@ -1,12 +1,8 @@
 {
-  "name": "youtube-renshuu-companion",
-  "version": "0.5.2",
+  "name": "youtube-immersion-local-browser-extension",
+  "version": "0.7.7",
   "private": true,
   "scripts": {
-    "test": "node --test tests/*.test.js",
     "build": "powershell -ExecutionPolicy Bypass -File scripts/build-release.ps1"
-  },
-  "devDependencies": {
-    "kuromoji": "0.1.2"
   }
 }

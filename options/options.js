@@ -3,11 +3,20 @@
     "apiKey", "saveKey", "discover", "knownSource", "addDestination", "knownDestination", "sync", "clear",
     "pauseOnClick", "hideOriginal", "ignoreList", "lastSync", "cachedCount", "apiCalls", "status",
     "apiProgress", "apiPercent", "proMode", "resetTimer",
-    "knownSearch", "knownSummary", "knownWords"
+    "knownSearch", "knownSummary", "knownWords", "showVocabularyUnderlines", "extensionEnabled",
+    "browserVocabularyInput", "analyzeBrowserVocabulary", "addBrowserKnown", "addBrowserStudy",
+    "browserVocabularySummary", "browserVocabularyPreview", "browserKnownCount", "browserStudyCount",
+    "sessionEmpty", "sessionDetails", "sessionVideoLink", "sessionDuration", "sessionCaptions",
+    "sessionWords", "sessionUniqueWords", "sessionStudy", "sessionKnown"
   ].map((id) => [id, document.getElementById(id)]));
   let settings = {};
+  let syncedEntries = [];
+  let localKnownEntries = [];
+  let localStudyEntries = [];
   let cachedEntries = [];
+  let analyzedBrowserVocabulary = [];
   let apiCallCount = 0;
+  let activeSession = null;
   let displayedUsageDay = usageDayKey();
 
   function setStatus(message, error = false) {
@@ -25,6 +34,7 @@
     const [knownDestinationType = "", knownDestinationId = ""] = elements.knownDestination.value.split(":");
     return {
       ...settings,
+      enabled: elements.extensionEnabled.checked,
       apiKey: elements.apiKey.value.trim(),
       knownSourceType,
       knownSourceId,
@@ -38,6 +48,7 @@
       proMode: elements.proMode.checked,
       pauseOnClick: elements.pauseOnClick.checked,
       hideOriginalCaptions: elements.hideOriginal.checked,
+      showVocabularyUnderlines: elements.showVocabularyUnderlines.checked,
       ignoreList: elements.ignoreList.value.split(/\r?\n/).map((value) => value.trim()).filter(Boolean)
     };
   }
@@ -54,6 +65,7 @@
 
   function renderState(response) {
     settings = response.settings || {};
+    elements.extensionEnabled.checked = settings.enabled !== false;
     elements.knownSource.replaceChildren(new Option("Load your schedules and lists", ""));
     elements.addDestination.replaceChildren(new Option("Load your schedules and lists", ""));
     elements.knownDestination.replaceChildren(new Option("Load your schedules and lists", ""));
@@ -62,14 +74,19 @@
     addCurrentSelection(elements.knownDestination, settings.knownDestinationType, settings.knownDestinationId, settings.knownDestinationName);
     elements.pauseOnClick.checked = settings.pauseOnClick !== false;
     elements.hideOriginal.checked = Boolean(settings.hideOriginalCaptions);
+    elements.showVocabularyUnderlines.checked = settings.showVocabularyUnderlines !== false;
     elements.proMode.checked = Boolean(settings.proMode);
     elements.ignoreList.value = (settings.ignoreList || []).join("\n");
     elements.apiKey.placeholder = settings.apiKey ? "API key configured — leave blank to keep it" : "Paste your Renshuu API key";
     elements.lastSync.textContent = response.cache?.lastSync ? new Date(response.cache.lastSync).toLocaleString() : "Never";
     renderApiUsage(response.usage?.count || 0);
-    cachedEntries = mergeKnownEntries(response.cache?.entries || [], response.localKnown || []);
+    syncedEntries = response.cache?.entries || [];
+    localKnownEntries = response.localKnown || [];
+    localStudyEntries = response.localStudy || [];
+    cachedEntries = mergeKnownEntries(syncedEntries, localKnownEntries);
     elements.cachedCount.textContent = cachedEntries.length.toLocaleString();
     renderKnownWords();
+    renderBrowserVocabularyCounts();
   }
 
   function renderApiUsage(count) {
@@ -80,6 +97,42 @@
     elements.apiProgress.value = Math.min(apiCallCount, limit);
     elements.apiCalls.textContent = `${apiCallCount.toLocaleString()} / ${limit.toLocaleString()}`;
     elements.apiPercent.textContent = `${percentage < 10 && percentage > 0 ? percentage.toFixed(1) : Math.round(percentage)}%`;
+  }
+
+  function formatDuration(seconds) {
+    const whole = Math.max(0, Math.floor(Number(seconds) || 0));
+    const hours = Math.floor(whole / 3600);
+    const minutes = Math.floor((whole % 3600) / 60);
+    const remainder = whole % 60;
+    return hours
+      ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
+      : `${minutes}:${String(remainder).padStart(2, "0")}`;
+  }
+
+  function renderCurrentSession() {
+    const hasSession = Boolean(activeSession?.videoId);
+    elements.sessionEmpty.hidden = hasSession;
+    elements.sessionDetails.hidden = !hasSession;
+    if (!hasSession) return;
+    elements.sessionVideoLink.textContent = activeSession.title || `YouTube video ${activeSession.videoId}`;
+    elements.sessionVideoLink.href = `https://www.youtube.com/watch?v=${encodeURIComponent(activeSession.videoId)}`;
+    const startedAt = Date.parse(activeSession.startedAt || "");
+    const elapsed = Number.isFinite(startedAt)
+      ? Math.max(Number(activeSession.durationSeconds) || 0, Math.round((Date.now() - startedAt) / 1000))
+      : Number(activeSession.durationSeconds) || 0;
+    elements.sessionDuration.textContent = formatDuration(elapsed);
+    elements.sessionCaptions.textContent = Number(activeSession.captionsViewed || 0).toLocaleString();
+    elements.sessionWords.textContent = Number(activeSession.wordClicks || 0).toLocaleString();
+    elements.sessionUniqueWords.textContent = Number(activeSession.uniqueWords || 0).toLocaleString();
+    elements.sessionStudy.textContent = Number(activeSession.addedToStudy || 0).toLocaleString();
+    elements.sessionKnown.textContent = Number(activeSession.markedKnown || 0).toLocaleString();
+  }
+
+  async function loadSessionState() {
+    const response = await chrome.runtime.sendMessage({ type: "session.state" });
+    if (!response?.ok) return;
+    activeSession = response.activeSession || null;
+    renderCurrentSession();
   }
 
   function usageDayKey(value = Date.now()) {
@@ -103,7 +156,7 @@
     remaining %= 3600;
     const minutes = Math.floor(remaining / 60);
     const seconds = remaining % 60;
-    elements.resetTimer.textContent = `Counter resets in ${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s at GMT−8 midnight.`;
+    elements.resetTimer.textContent = `Renshuu counter resets in ${hours}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s at GMT−8 midnight.`;
   }
 
   function mergeKnownEntries(synced, local) {
@@ -143,9 +196,86 @@
       row.append(written, reading, meaning);
       elements.knownWords.append(row);
     }
-    if (!cachedEntries.length) elements.knownSummary.textContent = "No vocabulary is cached yet. Choose a destination and sync it above.";
+    if (!cachedEntries.length) elements.knownSummary.textContent = "No vocabulary is cached yet.";
     else if (!matches.length) elements.knownSummary.textContent = `No cached words match “${elements.knownSearch.value.trim()}”.`;
     else elements.knownSummary.textContent = `Showing ${visible.length.toLocaleString()} of ${matches.length.toLocaleString()} matching cached words${matches.length > visible.length ? " (refine the search to narrow the list)" : ""}.`;
+  }
+
+  function renderBrowserVocabularyCounts() {
+    elements.browserKnownCount.textContent = localKnownEntries.length.toLocaleString();
+    elements.browserStudyCount.textContent = localStudyEntries.length.toLocaleString();
+  }
+
+  function browserVocabularyEntry(token) {
+    return {
+      written: token.base || token.surface,
+      reading: token.reading || "",
+      meanings: [],
+      partOfSpeech: token.partOfSpeech || "",
+      alternateForms: token.surface && token.surface !== token.base ? [token.surface] : [],
+      surface: token.surface || ""
+    };
+  }
+
+  function renderBrowserVocabularyPreview() {
+    elements.browserVocabularyPreview.replaceChildren();
+    for (const word of analyzedBrowserVocabulary.slice(0, 500)) {
+      const item = document.createElement("span");
+      item.className = "browser-vocabulary-item";
+      item.textContent = `${word.written}${word.reading && word.reading !== word.written ? `【${word.reading}】` : ""}`;
+      item.title = word.partOfSpeech || "Vocabulary";
+      elements.browserVocabularyPreview.append(item);
+    }
+    const count = analyzedBrowserVocabulary.length;
+    elements.browserVocabularySummary.textContent = count
+      ? `${count.toLocaleString()} unique vocabulary ${count === 1 ? "entry" : "entries"} found${count > 500 ? "; showing the first 500" : ""}.`
+      : "No Japanese vocabulary was found in that text.";
+    elements.addBrowserKnown.disabled = !count;
+    elements.addBrowserStudy.disabled = !count;
+  }
+
+  async function analyzeBrowserVocabulary() {
+    const text = elements.browserVocabularyInput.value.trim();
+    if (!text) throw new Error("Paste some Japanese words or text first.");
+    const tokens = await YRTokenizer.tokenize(text.slice(0, 100000));
+    const unique = new Map();
+    for (const token of tokens) {
+      if (!token.vocabulary) continue;
+      const word = browserVocabularyEntry(token);
+      const key = `${word.written.normalize("NFKC")}\u0000${word.reading.normalize("NFKC")}`;
+      const existing = unique.get(key);
+      if (existing && word.surface && !existing.alternateForms.includes(word.surface) && word.surface !== word.written) {
+        existing.alternateForms.push(word.surface);
+      } else if (!existing) {
+        unique.set(key, word);
+      }
+    }
+    analyzedBrowserVocabulary = [...unique.values()].slice(0, 5000);
+    renderBrowserVocabularyPreview();
+  }
+
+  async function addAnalyzedBrowserVocabulary(target, button) {
+    if (!analyzedBrowserVocabulary.length) return;
+    busy(button, true);
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: "vocabulary.localAdd",
+        target,
+        words: analyzedBrowserVocabulary
+      });
+      if (!response?.ok) throw new Error(response?.error || "Could not save vocabulary.");
+      localKnownEntries = response.localKnown || [];
+      localStudyEntries = response.localStudy || [];
+      syncedEntries = response.cache?.entries || syncedEntries;
+      cachedEntries = mergeKnownEntries(syncedEntries, localKnownEntries);
+      elements.cachedCount.textContent = cachedEntries.length.toLocaleString();
+      renderKnownWords();
+      renderBrowserVocabularyCounts();
+      setStatus(`${response.added.toLocaleString()} parsed vocabulary entries added to ${target === "known" ? "Known" : "To study"}. Refresh open YouTube tabs to apply them.`);
+    } catch (error) {
+      setStatus(error.message, true);
+    }
+    busy(button, false);
   }
 
   async function loadState() {
@@ -195,7 +325,8 @@
       const response = await chrome.runtime.sendMessage({ type: "renshuu.sync" });
       if (!response?.ok) throw new Error(response?.error || "Sync failed.");
       elements.lastSync.textContent = new Date(response.cache.lastSync).toLocaleString();
-      cachedEntries = mergeKnownEntries(response.cache.entries, cachedEntries.filter((entry) => entry.localKnown));
+      syncedEntries = response.cache.entries;
+      cachedEntries = mergeKnownEntries(syncedEntries, localKnownEntries);
       elements.cachedCount.textContent = cachedEntries.length.toLocaleString();
       renderKnownWords();
       renderApiUsage(response.usage?.count || 0);
@@ -212,13 +343,64 @@
       elements.lastSync.textContent = "Never";
       elements.cachedCount.textContent = "0";
       cachedEntries = [];
+      syncedEntries = [];
+      localKnownEntries = [];
+      localStudyEntries = [];
       renderKnownWords();
-      setStatus("Local vocabulary, known-word overrides, and definition caches were cleared.");
+      renderBrowserVocabularyCounts();
+      setStatus("Local vocabulary, known-word and To study markers, and definition caches were cleared.");
     } else setStatus(response?.error || "Could not clear the cache.", true);
     busy(elements.clear, false);
   });
 
   elements.knownSearch.addEventListener("input", renderKnownWords);
+  elements.browserVocabularyInput.addEventListener("input", () => {
+    analyzedBrowserVocabulary = [];
+    elements.browserVocabularyPreview.replaceChildren();
+    elements.browserVocabularySummary.textContent = "Click Find vocabulary to analyze the pasted text.";
+    elements.addBrowserKnown.disabled = true;
+    elements.addBrowserStudy.disabled = true;
+  });
+  elements.analyzeBrowserVocabulary.addEventListener("click", async () => {
+    busy(elements.analyzeBrowserVocabulary, true);
+    try {
+      await analyzeBrowserVocabulary();
+      setStatus("Vocabulary was parsed locally. Choose Known or To study below the preview.");
+    } catch (error) {
+      setStatus(error.message, true);
+    }
+    busy(elements.analyzeBrowserVocabulary, false);
+  });
+  elements.addBrowserKnown.addEventListener("click", () => addAnalyzedBrowserVocabulary("known", elements.addBrowserKnown));
+  elements.addBrowserStudy.addEventListener("click", () => addAnalyzedBrowserVocabulary("study", elements.addBrowserStudy));
+  elements.extensionEnabled.addEventListener("change", async () => {
+    const enabled = elements.extensionEnabled.checked;
+    const response = await chrome.runtime.sendMessage({
+      type: "renshuu.saveSettings",
+      settings: { enabled }
+    });
+    if (response?.ok) {
+      settings = response.settings;
+      setStatus(`Extension ${enabled ? "enabled" : "disabled"}. Refresh open YouTube tabs to apply the change.`);
+    } else {
+      elements.extensionEnabled.checked = !enabled;
+      setStatus(response?.error || "Could not change the extension state.", true);
+    }
+  });
+  elements.showVocabularyUnderlines.addEventListener("change", async () => {
+    const enabled = elements.showVocabularyUnderlines.checked;
+    const response = await chrome.runtime.sendMessage({
+      type: "renshuu.saveSettings",
+      settings: { showVocabularyUnderlines: enabled }
+    });
+    if (response?.ok) {
+      settings = response.settings;
+      setStatus(`Vocabulary underlines ${enabled ? "enabled" : "hidden"}. Refresh open YouTube tabs to apply the change.`);
+    } else {
+      elements.showVocabularyUnderlines.checked = !enabled;
+      setStatus(response?.error || "Could not change the underline setting.", true);
+    }
+  });
   elements.proMode.addEventListener("change", async () => {
     renderApiUsage(apiCallCount);
     const response = await chrome.runtime.sendMessage({
@@ -237,6 +419,9 @@
 
   updateResetTimer();
   setInterval(updateResetTimer, 1000);
+  setInterval(renderCurrentSession, 1000);
+  setInterval(() => loadSessionState().catch(() => {}), 3000);
 
   loadState().catch((error) => setStatus(error.message, true));
+  loadSessionState().catch(() => {});
 })();

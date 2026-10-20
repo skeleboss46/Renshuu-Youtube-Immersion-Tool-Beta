@@ -2,31 +2,53 @@
 body { margin: 0; color: #eee; background: #111; }
 main { width: min(760px, calc(100% - 32px)); margin: 36px auto; }
 h1 { margin-bottom: 2px; }
+.title-support { color: #bbb; font-size: .72em; font-weight: 600; }
 .build { margin-top: 0; color: #f16d6d; }
 .lead { max-width: 620px; color: #cfcfcf; font-size: 16px; line-height: 1.5; }
 section { margin-top: 20px; padding: 20px; background: #1d1d1d; border: 1px solid #383838; border-radius: 10px; }
 h2 { margin-top: 0; }
+h3 { margin: 0 0 10px; font-size: 17px; }
+.section-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; }
+.section-title small { padding: 5px 9px; color: #ddd; background: #303030; border: 1px solid #4b4b4b; border-radius: 999px; font-size: 13px; }
 label:not(.check) { display: block; margin: 14px 0 6px; font-weight: 650; }
 input[type="password"], input[type="search"], select, textarea { width: 100%; box-sizing: border-box; padding: 10px; color: #fff; background: #292929; border: 1px solid #555; border-radius: 6px; }
 .check { display: block; margin: 12px 0; }
 .hint { margin: 6px 0; color: #aaa; font-size: 13px; }
+.renshuu-area { border-color: #665a2d; }
+.renshuu-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 18px; }
+.renshuu-title small { color: #f4df9c; font-size: 13px; font-weight: 700; }
+.renshuu-subsection { margin-top: 20px; padding-top: 20px; border-top: 1px solid #383838; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 button { padding: 9px 13px; color: #fff; background: #a52b2b; border: 0; border-radius: 6px; cursor: pointer; }
 button.secondary { background: #444; }
 button:disabled { opacity: .55; cursor: wait; }
+.support-subheading { margin: 8px 0 22px; color: #aaa; font-size: 13px; }
+.support-subheading a { color: #ff8a87; font-weight: 750; }
+.support-subheading a:hover, .support-subheading a:focus-visible { color: #ffaaa8; }
+.support-subheading span { margin-left: 5px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; }
 dt { color: #aaa; }
 dd { margin: 0; }
-#status { min-height: 1.4em; color: #9bd3a5; }
+#status { margin-bottom: 0; color: #9bd3a5; }
+#status:empty { display: none; }
 #status.error { color: #ff8e8e; }
+.session-video { display: inline-block; max-width: 100%; margin-bottom: 10px; overflow: hidden; color: #fff; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.session-summary { margin: 0; }
 .api-meter-row { display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; align-items: center; gap: 12px; }
 .api-meter-row progress { width: 100%; height: 18px; accent-color: #d64a4a; }
 .api-meter-row .pro-check { margin: 0; white-space: nowrap; }
 @media (max-width: 650px) { .api-meter-row { grid-template-columns: 1fr auto; } .api-meter-row .pro-check { grid-column: 1 / -1; } }
-.known-words { margin-top: 10px; border-top: 1px solid #3b3b3b; }
+.known-words { max-height: 360px; margin-top: 10px; overflow-y: auto; border: 1px solid #3b3b3b; border-radius: 7px; scrollbar-gutter: stable; }
 .known-word { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(100px, .7fr) minmax(180px, 2fr); gap: 12px; padding: 9px 4px; border-bottom: 1px solid #333; }
+.known-word:last-child { border-bottom: 0; }
 .known-written { color: #fff; font-size: 16px; font-weight: 650; }
 .known-reading { color: #bbb; }
 .known-meaning { color: #ddd; }
+.browser-vocabulary-preview { display: flex; flex-wrap: wrap; gap: 7px; max-height: 240px; margin-top: 10px; overflow: auto; }
+.browser-vocabulary-item { padding: 5px 8px; color: #eee; background: #303030; border: 1px solid #4b4b4b; border-radius: 999px; }
 @media (max-width: 600px) { .known-word { grid-template-columns: 1fr; gap: 2px; } }
 footer { margin: 28px 4px 40px; color: #888; font-size: 12px; line-height: 1.5; }
+.youtube-attribution { display: inline-block; margin-top: 10px; border-radius: 3px; }
+.youtube-attribution:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.youtube-attribution-logo { position: relative; display: block; width: 160px; height: 32px; overflow: hidden; background: #282828; border-radius: 3px; }
+.youtube-attribution-logo img { position: absolute; top: -120px; left: -22px; width: 205px; height: 205px; max-width: none; }

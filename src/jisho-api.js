@@ -29,7 +29,7 @@
     };
   }
 
-  async function lookup(value) {
+  async function lookup(value, options = {}) {
     const query = String(value || "").normalize("NFKC").trim();
     if (!query) return { words: [], url: jishoUrl("") };
     const cache = await YRStorage.getJishoCache();
@@ -37,11 +37,38 @@
     if (inFlight.has(query)) return inFlight.get(query);
 
     const promise = (async () => {
-      const response = await fetch(`${API_ROOT}?keyword=${encodeURIComponent(query)}`, {
-        headers: { Accept: "application/json" }, cache: "no-store"
-      });
-      if (!response.ok) throw new Error(`Jisho lookup failed (${response.status}).`);
-      const payload = await response.json();
+      const requestedTimeout = Number(options.timeoutMs);
+      const timeoutMs = Number.isFinite(requestedTimeout) ? Math.max(1, requestedTimeout) : 10000;
+      const controller = new AbortController();
+      let timeout;
+      let payload;
+      try {
+        const request = (async () => {
+          const response = await fetch(`${API_ROOT}?keyword=${encodeURIComponent(query)}`, {
+            headers: { Accept: "application/json" },
+            cache: "no-store",
+            signal: controller.signal
+          });
+          if (!response.ok) throw new Error(`Jisho lookup failed (${response.status}).`);
+          return response.json();
+        })();
+        const deadline = new Promise((_, reject) => {
+          timeout = setTimeout(() => {
+            controller.abort();
+            const error = new Error("Jisho lookup timed out.");
+            error.name = "JishoTimeoutError";
+            reject(error);
+          }, timeoutMs);
+        });
+        payload = await Promise.race([request, deadline]);
+      } catch (error) {
+        if (error?.name === "AbortError" || error?.name === "JishoTimeoutError" || controller.signal.aborted) {
+          throw new Error("Jisho did not respond within 10 seconds. Retry the lookup or open the direct Jisho result.");
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
       const result = {
         words: (payload.data || []).slice(0, 8).map((entry) => normalizeEntry(entry, query)),
         url: jishoUrl(query),

@@ -2,6 +2,8 @@
   const EVENT_NAME = "youtube-renshuu:player-data";
   const FETCH_EVENT = "youtube-renshuu:caption-fetch";
   const FETCH_RESULT_EVENT = "youtube-renshuu:caption-fetch-result";
+  const ENABLE_EVENT = "youtube-renshuu:enable";
+  let active = false;
   let lastPayload = "";
   let allowedCaptionUrls = new Set();
   const capturedCaptions = new Map();
@@ -40,11 +42,14 @@
     pendingCaptionRequests.delete(identity);
   }
 
-  // Install before YouTube's own scripts run. The public Data API cannot
-  // download captions for videos the user does not own, while the player has
-  // already been authorized to receive the captions it displays.
-  const nativeFetch = window.fetch;
-  window.fetch = async function (...args) {
+  function activate() {
+    if (active) return;
+    active = true;
+    // Install only after the isolated bootstrap confirms that the extension
+    // is enabled. The public Data API cannot download captions for videos the
+    // user does not own, while the player is authorized to receive them.
+    const nativeFetch = window.fetch;
+    window.fetch = async function (...args) {
     const response = await nativeFetch.apply(this, args);
     const requestedUrl = typeof args[0] === "string" ? args[0] : args[0]?.url;
     const responseUrl = response.url || requestedUrl;
@@ -54,13 +59,13 @@
     return response;
   };
 
-  const nativeOpen = XMLHttpRequest.prototype.open;
-  const nativeSend = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+    const nativeOpen = XMLHttpRequest.prototype.open;
+    const nativeSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url, ...rest) {
     this.__yrCaptionUrl = String(url);
     return nativeOpen.call(this, method, url, ...rest);
   };
-  XMLHttpRequest.prototype.send = function (...args) {
+    XMLHttpRequest.prototype.send = function (...args) {
     if (isTimedTextUrl(this.__yrCaptionUrl)) {
       this.addEventListener("load", () => {
         try {
@@ -78,7 +83,21 @@
 
   function getPlayerResponse() {
     try {
-      const player = document.getElementById("movie_player");
+      const activeShortPlayer = document.querySelector(
+        "ytd-reel-video-renderer[is-active] #movie_player, ytd-reel-video-renderer[active] #movie_player"
+      );
+      const videos = [...document.querySelectorAll("video")];
+      const playingVideo = videos.find((video) => !video.paused && !video.ended);
+      const visibleVideo = videos
+        .map((video) => {
+          const rect = video.getBoundingClientRect();
+          const width = Math.max(0, Math.min(rect.right, innerWidth) - Math.max(rect.left, 0));
+          const height = Math.max(0, Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0));
+          return { video, visibleArea: width * height };
+        })
+        .sort((a, b) => b.visibleArea - a.visibleArea)[0]?.video;
+      const player = activeShortPlayer || playingVideo?.closest(".html5-video-player") ||
+        visibleVideo?.closest(".html5-video-player") || document.getElementById("movie_player");
       const response = player?.getPlayerResponse?.();
       if (response) return response;
     } catch (_) {
@@ -89,7 +108,8 @@
 
   function publish() {
     const response = getPlayerResponse();
-    const videoId = response?.videoDetails?.videoId || new URL(location.href).searchParams.get("v");
+    const shortId = location.pathname.match(/^\/shorts\/([^/?]+)/)?.[1] || null;
+    const videoId = response?.videoDetails?.videoId || new URL(location.href).searchParams.get("v") || shortId;
     const tracks = response?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
     allowedCaptionUrls = new Set(tracks.map((track) => track.baseUrl));
     const payload = JSON.stringify({
@@ -168,10 +188,18 @@
     }
   }
 
-  document.addEventListener("yt-navigate-finish", () => setTimeout(publish, 0));
-  document.addEventListener("yt-player-updated", publish);
-  document.addEventListener(FETCH_EVENT, fetchCaptions);
-  window.addEventListener("popstate", () => setTimeout(publish, 0));
-  setInterval(publish, 1000);
-  publish();
+    document.addEventListener("yt-navigate-finish", () => {
+    // Shorts can reuse player objects and payloads across navigation. Force the
+    // current Short to be published again after YouTube finishes navigating.
+    lastPayload = "";
+    setTimeout(publish, 0);
+  });
+    document.addEventListener("yt-player-updated", publish);
+    document.addEventListener(FETCH_EVENT, fetchCaptions);
+    window.addEventListener("popstate", () => setTimeout(publish, 0));
+    setInterval(publish, 1000);
+    publish();
+  }
+
+  document.addEventListener(ENABLE_EVENT, activate);
 })();

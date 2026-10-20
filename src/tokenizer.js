@@ -151,10 +151,66 @@
     return friendlyForms[form] || form || "form not identified";
   }
 
+  function conjugationBreakdown(token) {
+    if (!token || token.partOfSpeech !== "動詞") return null;
+    const expression = token.conjugatedExpression || token.surface || token.base || "";
+    const dictionaryForm = token.base || token.surface || "";
+    const steps = [];
+    const friendlyForms = {
+      "基本形": "dictionary/plain form",
+      "未然形": "irrealis stem (used before negatives and related endings)",
+      "連用形": "continuative stem (used before polite and past endings)",
+      "仮定形": "conditional stem",
+      "命令形": "imperative form",
+      "連体形": "attributive form"
+    };
+    const formLabel = friendlyForms[token.conjugationForm] || token.conjugationForm || "detected verb stem";
+
+    if (token.surface && token.surface !== dictionaryForm) {
+      steps.push(`${dictionaryForm} → ${token.surface}: changed to the ${formLabel}.`);
+    } else {
+      steps.push(`${dictionaryForm}: the verb itself is in its ${formLabel}.`);
+    }
+
+    const componentLabels = {
+      "ます": "adds politeness",
+      "ない": "adds negation",
+      "たい": "adds desire (‘want to’)",
+      "た": "marks past/completed action",
+      "だ": "marks past/completed action after a voiced sound",
+      "いる": "adds a continuing or resulting state",
+      "て": "connects the verb to following grammar (て-form)",
+      "で": "connects the verb to following grammar (で-form)",
+      "ば": "adds a conditional meaning (‘if’)",
+      "れる": "can add passive or potential meaning",
+      "られる": "can add passive or potential meaning",
+      "せる": "adds causative meaning (‘make/let’)",
+      "させる": "adds causative meaning (‘make/let’)",
+      "う": "can add volitional meaning (‘let’s/will’)",
+      "よう": "can add volitional meaning (‘let’s/will’)"
+    };
+    for (const component of token.grammarComponents || []) {
+      const label = componentLabels[component.base] || componentLabels[component.surface] ||
+        `attached grammar${component.conjugationForm ? ` in ${component.conjugationForm}` : ""}`;
+      steps.push(`+ ${component.surface}: ${label}.`);
+    }
+
+    if (steps.length === 1 && expression === dictionaryForm) {
+      steps.push("No additional conjugation ending was detected in this caption.");
+    }
+    return {
+      expression,
+      dictionaryForm,
+      summary: token.conjugationDescription || describeConjugation(expression, token.conjugationForm, token.partOfSpeech),
+      type: token.conjugationType || "",
+      steps
+    };
+  }
+
   async function tokenize(text) {
     const tokenizer = await init();
     return mapTokens(text, tokenizer.tokenize(text));
   }
 
-  return { init, tokenize, mapTokens, isVocabularyToken, katakanaToHiragana, describeConjugation, analyzeConjugation };
+  return { init, tokenize, mapTokens, isVocabularyToken, katakanaToHiragana, describeConjugation, analyzeConjugation, conjugationBreakdown };
 });

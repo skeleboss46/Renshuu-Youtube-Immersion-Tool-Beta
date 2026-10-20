@@ -1,10 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Renshuu Companion (Beta)",
-  "short_name": "Renshuu Captions",
-  "version": "0.5.2",
+  "name": "Youtube Immersion Local Browser Extension (Renshuu API Support)",
+  "short_name": "YT Immersion",
+  "version": "0.7.7",
   "description": "Japanese YouTube captions with local parsing, known-word highlighting, Jisho definitions, and optional Renshuu sync.",
   "minimum_chrome_version": "111",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "permissions": ["storage"],
   "host_permissions": [
     "https://www.youtube.com/*",
@@ -25,11 +31,17 @@
     },
     {
       "matches": ["https://www.youtube.com/*"],
+      "js": ["src/bootstrap.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
       "js": [
         "vendor/kuromoji/kuromoji.js",
         "src/caption-parser.js",
         "src/tokenizer.js",
         "src/vocabulary-matcher.js",
+        "src/caption-stats.js",
         "src/caption-overlay.js",
         "src/content.js"
       ],
@@ -44,6 +56,10 @@
     }
   ],
   "action": {
-    "default_title": "YouTube Renshuu Companion settings"
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    },
+    "default_title": "Youtube Immersion Local Browser Extension settings"
   }
 }

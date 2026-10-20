@@ -4,10 +4,15 @@
   const SEARCH_KEY = "wordSearchCache";
   const JISHO_KEY = "jishoSearchCache";
   const LOCAL_KNOWN_KEY = "localKnownWords";
+  const LOCAL_STUDY_KEY = "localStudyWords";
+  const VIDEO_DIFFICULTY_KEY = "videoDifficultyCache";
+  const VIDEO_SESSIONS_KEY = "videoStudySessions";
+  const ACTIVE_VIDEO_SESSION_KEY = "activeVideoStudySession";
   const USAGE_KEY = "apiUsage";
   let usageQueue = Promise.resolve();
 
   const defaults = {
+    enabled: true,
     apiKey: "",
     destinationType: "",
     destinationId: "",
@@ -24,11 +29,19 @@
     proMode: false,
     pauseOnClick: true,
     hideOriginalCaptions: false,
+    showVocabularyUnderlines: true,
+    showFurigana: false,
+    toolbarHidden: false,
+    captionViewMode: "floating",
+    captionPosition: null,
+    captionFontScale: 100,
+    captionBackgroundOpacity: 82,
     ignoreList: []
   };
 
   const getLocal = (keys) => chrome.storage.local.get(keys);
   const setLocal = (value) => chrome.storage.local.set(value);
+  const removeLocal = (keys) => chrome.storage.local.remove(keys);
 
   async function getSettings() {
     const result = await getLocal(SETTINGS_KEY);
@@ -62,10 +75,16 @@
 
   async function saveVocabularyCache(cache) {
     await setLocal({ [CACHE_KEY]: cache });
+    // Difficulty is personalized, so a changed known-word list makes old scores stale.
+    await chrome.storage.local.remove([VIDEO_DIFFICULTY_KEY]);
   }
 
   async function clearVocabularyCache() {
-    await chrome.storage.local.remove([CACHE_KEY, SEARCH_KEY, JISHO_KEY, LOCAL_KNOWN_KEY]);
+    await chrome.storage.local.remove([CACHE_KEY, SEARCH_KEY, JISHO_KEY, LOCAL_KNOWN_KEY, LOCAL_STUDY_KEY, VIDEO_DIFFICULTY_KEY]);
+  }
+
+  async function clearSyncedVocabularyCache() {
+    await chrome.storage.local.remove([CACHE_KEY, VIDEO_DIFFICULTY_KEY]);
   }
 
   async function getSearchCache() {
@@ -91,13 +110,107 @@
     return result[LOCAL_KNOWN_KEY] || [];
   }
 
-  async function addLocalKnownWord(word) {
+  async function addLocalKnownWords(newWords) {
     const words = await getLocalKnownWords();
     const byId = new Map(words.map((entry) => [String(entry.id), entry]));
-    byId.set(String(word.id), { ...word, localKnown: true, markedKnownAt: new Date().toISOString() });
+    const markedKnownAt = new Date().toISOString();
+    for (const word of newWords || []) {
+      if (!word?.id || !word?.written) continue;
+      byId.set(String(word.id), { ...word, localKnown: true, localStudy: false, markedKnownAt });
+    }
     const updated = [...byId.values()];
     await setLocal({ [LOCAL_KNOWN_KEY]: updated });
+    const addedIds = new Set((newWords || []).map((word) => String(word?.id || "")).filter(Boolean));
+    const studyWords = await getLocalStudyWords();
+    await setLocal({ [LOCAL_STUDY_KEY]: studyWords.filter((entry) => !addedIds.has(String(entry.id))) });
+    await chrome.storage.local.remove([VIDEO_DIFFICULTY_KEY]);
     return updated;
+  }
+
+  async function addLocalKnownWord(word) {
+    return addLocalKnownWords([word]);
+  }
+
+  async function getLocalStudyWords() {
+    const result = await getLocal(LOCAL_STUDY_KEY);
+    return result[LOCAL_STUDY_KEY] || [];
+  }
+
+  async function addLocalStudyWords(newWords) {
+    const words = await getLocalStudyWords();
+    const byId = new Map(words.map((entry) => [String(entry.id), entry]));
+    const addedToStudyAt = new Date().toISOString();
+    for (const word of newWords || []) {
+      if (!word?.id || !word?.written) continue;
+      byId.set(String(word.id), { ...word, localStudy: true, addedToStudyAt });
+    }
+    const updated = [...byId.values()];
+    await setLocal({ [LOCAL_STUDY_KEY]: updated });
+    const addedIds = new Set((newWords || []).map((word) => String(word?.id || "")).filter(Boolean));
+    const knownWords = await getLocalKnownWords();
+    const remainingKnown = knownWords.filter((entry) => !addedIds.has(String(entry.id)));
+    if (remainingKnown.length !== knownWords.length) {
+      await setLocal({ [LOCAL_KNOWN_KEY]: remainingKnown });
+      await chrome.storage.local.remove([VIDEO_DIFFICULTY_KEY]);
+    }
+    return updated;
+  }
+
+  async function addLocalStudyWord(word) {
+    return addLocalStudyWords([word]);
+  }
+
+  async function removeLocalStudyWord(wordId) {
+    const words = await getLocalStudyWords();
+    const updated = words.filter((entry) => String(entry.id) !== String(wordId));
+    await setLocal({ [LOCAL_STUDY_KEY]: updated });
+    return updated;
+  }
+
+  async function getVideoDifficultyCache() {
+    const result = await getLocal(VIDEO_DIFFICULTY_KEY);
+    return result[VIDEO_DIFFICULTY_KEY] || {};
+  }
+
+  async function saveVideoDifficulty(videoId, difficulty) {
+    const cache = await getVideoDifficultyCache();
+    cache[String(videoId)] = { ...difficulty, scannedAt: new Date().toISOString() };
+    await setLocal({ [VIDEO_DIFFICULTY_KEY]: cache });
+    return cache[String(videoId)];
+  }
+
+  async function getVideoStudySessions() {
+    const result = await getLocal(VIDEO_SESSIONS_KEY);
+    return result[VIDEO_SESSIONS_KEY] || {};
+  }
+
+  async function saveVideoStudySession(summary) {
+    if (!summary?.videoId) return null;
+    const sessions = await getVideoStudySessions();
+    const videoSessions = Array.isArray(sessions[summary.videoId]) ? sessions[summary.videoId] : [];
+    videoSessions.unshift({ ...summary, savedAt: new Date().toISOString() });
+    sessions[summary.videoId] = videoSessions.slice(0, 20);
+    await setLocal({ [VIDEO_SESSIONS_KEY]: sessions });
+    return sessions[summary.videoId][0];
+  }
+
+  async function getActiveVideoStudySession() {
+    const result = await getLocal(ACTIVE_VIDEO_SESSION_KEY);
+    return result[ACTIVE_VIDEO_SESSION_KEY] || null;
+  }
+
+  async function saveActiveVideoStudySession(summary) {
+    if (!summary?.videoId) return null;
+    const activeSession = { ...summary, updatedAt: new Date().toISOString() };
+    await setLocal({ [ACTIVE_VIDEO_SESSION_KEY]: activeSession });
+    return activeSession;
+  }
+
+  async function clearActiveVideoStudySession(videoId) {
+    const activeSession = await getActiveVideoStudySession();
+    if (videoId && activeSession?.videoId && String(activeSession.videoId) !== String(videoId)) return activeSession;
+    await removeLocal([ACTIVE_VIDEO_SESSION_KEY]);
+    return null;
   }
 
   function usageDayKey(value = Date.now()) {
@@ -144,12 +257,25 @@
     getVocabularyCache,
     saveVocabularyCache,
     clearVocabularyCache,
+    clearSyncedVocabularyCache,
     getSearchCache,
     saveSearchCache,
     getJishoCache,
     saveJishoCache,
     getLocalKnownWords,
     addLocalKnownWord,
+    addLocalKnownWords,
+    getLocalStudyWords,
+    addLocalStudyWord,
+    addLocalStudyWords,
+    removeLocalStudyWord,
+    getVideoDifficultyCache,
+    saveVideoDifficulty,
+    getVideoStudySessions,
+    saveVideoStudySession,
+    getActiveVideoStudySession,
+    saveActiveVideoStudySession,
+    clearActiveVideoStudySession,
     getUsage,
     recordApiCall,
     getDailyLimit,
